@@ -36,6 +36,8 @@
 
     <details class="card rules"><summary>Uygulanan kurallar</summary><p>Seri: aynı renkte en az 3 ardışık taş. Grup: aynı sayı, farklı renklerde 3 veya 4 taş. 12-13-1 geçerlidir, 13-1-2 geçerli değildir. Seri açılışında seçilen perlerin toplamı 101 veya üzeri aranır. Okey taşı joker olarak kabul edilir; masa kuralları değişebileceği için okeyin değeri ve çift açma ayrıca ayarlanabilir.</p></details>
   </main>
+  <!-- OCR runs in the browser. The first load downloads the engine; later loads can be served from cache. -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

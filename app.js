@@ -8,6 +8,31 @@ function analyzeFrame(c,w,h){/* Lightweight offline detector: finds bright tile-
 function score(t){return Number(t.value)||0}function solve(){let a=tiles.filter(t=>t.value>0||t.color==='joker').map((t,i)=>({...t,id:i}));if(!a.length){$('#result').textContent='Önce taş ekle veya tara.';return}let used=new Set,groups=[];for(let v=1;v<=13;v++){let same=a.filter(t=>t.value===v&&!used.has(t.id));let picked=[];for(let c of ['red','blue','black','yellow']){let t=same.find(x=>x.color===c&&!picked.includes(x));if(t)picked.push(t)}if(picked.length>=3){picked.forEach(t=>used.add(t.id));groups.push({type:'Grup',tiles:picked,total:picked.reduce((s,t)=>s+score(t),0)})}}for(let c of ['red','blue','black','yellow']){let rem=a.filter(t=>t.color===c&&!used.has(t.id)).sort((x,y)=>x.value-y.value);let i=0;while(i<rem.length){let run=[rem[i]];while(i+run.length<rem.length&&rem[i+run.length].value===run.at(-1).value+1)run.push(rem[i+run.length]);if(run.length>=3){run.forEach(t=>used.add(t.id));groups.push({type:'Seri',tiles:run,total:run.reduce((s,t)=>s+score(t),0)})}i+=Math.max(1,run.length)}}let total=groups.reduce((s,p)=>s+p.total,0),left=a.filter(t=>!used.has(t.id));$('#result').className='result';$('#result').innerHTML=`<div class="result-note">${groups.length?'Bulunan geçerli perler:':'Yeterli per bulunamadı.'} Açılış toplamı: <b>${total}</b> ${total>=101?'✓ 101 barajı geçiliyor':'(101 için daha yüksek toplam gerekir)'}</div><div class="result-grid">${groups.map(p=>`<div class="per"><div class="per-title">${p.type} · ${p.total} puan</div>${p.tiles.map(t=>`<span class="tile ${t.color}" style="display:inline-block;margin-right:5px;padding:3px 7px"><strong style="font-size:16px">${t.value||'★'}</strong></span>`).join('')}</div>`).join('')}</div>${left.length?`<p class="result-note">Per dışında kalan: ${left.map(t=>`${colors[t.color]} ${t.value||'joker'}`).join(', ')}</p>`:''}`}
 $('#solveBtn').onclick=solve;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();let b=e;$('#installBtn').classList.remove('hidden');$('#installBtn').onclick=()=>b.prompt()});if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');render();
 
+// Camera/OCR replacement: the previous version created seven fixed slots and never read digits.
+// This version finds cream tile faces, groups them by row, then reads each face with local OCR.
+async function analyzeFrame(c,w,h){
+  let boxes=detectTileBoxes(c,w,h);
+  if(!boxes.length){$('#cameraStatus').textContent='Taş yüzleri bulunamadı. Istakayı daha yakından ve düz karşıdan çek.';return}
+  $('#cameraStatus').textContent=`${boxes.length} taş bulundu, sayılar okunuyor…`;
+  tiles=[];render();
+  let worker=null;
+  try{if(window.Tesseract)worker=await Tesseract.createWorker('eng');}catch(e){worker=null}
+  for(let b of boxes){
+    let color=estimateTileColor(c,b), value=0;
+    if(worker){try{let crop=document.createElement('canvas'),cx=crop.getContext('2d');crop.width=b.w;crop.height=b.h;cx.drawImage(c.canvas,b.x,b.y,b.w,b.h,0,0,b.w,b.h);let r=await worker.recognize(crop,{tessedit_char_whitelist:'0123456789'});let m=r.data.text.match(/(?:13|12|11|10|[1-9])/);if(m)value=Number(m[0]);}catch(e){}}
+    tiles.push({color,value});render();
+  }
+  if(worker)await worker.terminate();
+  $('#cameraStatus').textContent=`${boxes.length} taş okundu. Okunamayanları dokunarak düzelt.`;
+}
+function detectTileBoxes(c,w,h){
+  let scale=Math.max(1,Math.floor(Math.min(w,h)/500)),sw=Math.floor(w/scale),sh=Math.floor(h/scale),src=c.getImageData(0,0,w,h).data,seen=new Uint8Array(sw*sh),out=[];
+  const bright=(x,y)=>{let k=(y*scale*w+x*scale)*4,r=src[k],g=src[k+1],b=src[k+2],mx=Math.max(r,g,b),mn=Math.min(r,g,b);return mx>145&&mx-mn<105&&r+g+b>455};
+  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++){let p=y*sw+x;if(seen[p]||!bright(x,y)){seen[p]=1;continue}let q=[[x,y]],minx=x,maxx=x,miny=y,maxy=y,area=0;seen[p]=1;while(q.length){let [a,d]=q.pop();area++;minx=Math.min(minx,a);maxx=Math.max(maxx,a);miny=Math.min(miny,d);maxy=Math.max(maxy,d);for(let [nx,ny] of [[a+1,d],[a-1,d],[a,d+1],[a,d-1]])if(nx>=0&&ny>=0&&nx<sw&&ny<sh){let z=ny*sw+nx;if(!seen[z]&&bright(nx,ny)){seen[z]=1;q.push([nx,ny])}}}let bw=(maxx-minx+1)*scale,bh=(maxy-miny+1)*scale;if(area>80&&bw>16&&bh>18&&bw<150&&bh<180&&bh/bw>.75&&bh/bw<2.8)out.push({x:minx*scale,y:miny*scale,w:bw,h:bh})}
+  out.sort((a,b)=>a.y-b.y||a.x-b.x);let rows=[];for(let b of out){let row=rows.find(r=>Math.abs(r.y-(b.y+b.h/2))<b.h*.65);if(!row)rows.push({y:b.y+b.h/2,items:[b]});else row.items.push(b)}return rows.sort((a,b)=>a.y-b.y).flatMap(r=>r.items.sort((a,b)=>a.x-b.x));
+}
+function estimateTileColor(c,b){let d=c.getImageData(b.x,b.y,b.w,b.h).data,r=0,g=0,bl=0,n=0;for(let y=Math.floor(b.h*.2);y<b.h*.8;y+=3)for(let x=Math.floor(b.w*.2);x<b.w*.8;x+=3){let k=(y*b.w+x)*4,rr=d[k],gg=d[k+1],bb=d[k+2];if(Math.max(rr,gg,bb)-Math.min(rr,gg,bb)>35&&Math.min(rr,gg,bb)<190){r+=rr;g+=gg;bl+=bb;n++}}if(!n)return'black';r/=n;g/=n;bl/=n;return r>g*1.25&&r>bl*1.2?'red':bl>r*1.18?'blue':r>g*1.18&&g>bl*1.15?'yellow':'black'}
+
 // Exact maximum disjoint-per search. This later declaration replaces the simple fallback above.
 function solve(){
   let a=tiles.filter(t=>t.value>0&&t.color!=='joker').map((t,i)=>({...t,id:i}));
