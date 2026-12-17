@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
+  <title>101 Okey Taş Asistanı</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="app">
+    <header><div><h1>101 Okey Taş Asistanı</h1><p>Kameradan tara, taşlarını doğrula, en iyi dizilimi bul.</p></div><button id="installBtn" class="ghost hidden">Yükle</button></header>
+
+    <section class="card camera-card">
+      <div class="camera-wrap">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div class="scan-guide"><span>Istakayı bu çerçeveye hizala</span></div>
+      </div>
+      <div class="controls"><button id="startCamera" class="primary">Kamerayı aç</button><button id="scanBtn" disabled>Taşları tara</button><label class="file-btn">Fotoğraf seç<input id="fileInput" type="file" accept="image/*" capture="environment"></label></div>
+      <p id="cameraStatus" class="status">Kamera izni verildiğinde görüntü cihazda işlenir.</p>
+    </section>
+
+    <section class="card">
+      <div class="section-title"><h2>Algılanan taşlar</h2><button id="clearBtn" class="ghost">Temizle</button></div>
+      <p class="hint">Renk otomatik tahmin edilir. Sayı tanıma taş yazı tipine göre değişebileceği için her taşı dokunarak düzeltebilirsin.</p>
+      <div id="tiles" class="tiles empty">Henüz taş taranmadı.</div>
+      <div class="manual-add"><select id="addColor"><option value="red">Kırmızı</option><option value="blue">Mavi</option><option value="black">Siyah</option><option value="yellow">Sarı</option><option value="joker">Okey</option></select><select id="addValue"></select><button id="addBtn">Taş ekle</button></div>
+    </section>
+
+    <section class="card result-card">
+      <div class="section-title"><h2>Önerilen dizilim</h2><button id="solveBtn" class="primary">En iyi dizilimi bul</button></div>
+      <div id="result" class="result empty">Taşlarını girdikten sonra öneri burada görünecek.</div>
+    </section>
+
+    <details class="card rules"><summary>Uygulanan kurallar</summary><p>Seri: aynı renkte en az 3 ardışık taş. Grup: aynı sayı, farklı renklerde 3 veya 4 taş. 12-13-1 geçerlidir, 13-1-2 geçerli değildir. Seri açılışında seçilen perlerin toplamı 101 veya üzeri aranır. Okey taşı joker olarak kabul edilir; masa kuralları değişebileceği için okeyin değeri ve çift açma ayrıca ayarlanabilir.</p></details>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
